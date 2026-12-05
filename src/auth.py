@@ -21,28 +21,9 @@ class UserRepository(ABC):
     def exists(self, username: str) -> bool:
         """Проверяет, занят ли указанный логин."""
 
-
-class InMemoryUserRepository(UserRepository):
-    """Реализация хранилища пользователей в оперативной памяти."""
-
-    def __init__(self, initial_users: list[User] | None = None) -> None:
-        """Инициализирует хранилище необязательным списком пользователей."""
-        self._users: dict[str, User] = {}
-        if initial_users is not None:
-            for user in initial_users:
-                self.add(user)
-
-    def get_by_username(self, username: str) -> User | None:
-        """Ищет пользователя по логину без учёта регистра."""
-        return self._users.get(username.strip().lower())
-
-    def add(self, user: User) -> None:
-        """Добавляет пользователя в словарь по нормализованному логину."""
-        self._users[user.username.strip().lower()] = user
-
-    def exists(self, username: str) -> bool:
-        """Возвращает True, если логин уже зарегистрирован."""
-        return username.strip().lower() in self._users
+    @abstractmethod
+    def save(self, user: User) -> None:
+        """Сохраняет изменения баланса, корзины и инвентаря пользователя."""
 
 
 class AuthService:
@@ -88,7 +69,11 @@ class AuthService:
             balance=initial_balance,
         )
         self._users.add(user)
-        self._notifier.notify(f"Зарегистрирован новый покупатель: {user.username}.")
+        self._notifier.notify(
+            f"Зарегистрирован новый покупатель: {user.username}.",
+            event_type="user_registered",
+            user_id=user.id,
+        )
         return AuthResult(
             success=True,
             message=f"Регистрация успешна! Добро пожаловать, {user.username}.",

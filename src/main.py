@@ -1,54 +1,46 @@
-"""Точка входа в консольное приложение Dota Shop."""
+"""Точка входа в консольное приложение Dota Shop с PostgreSQL."""
 
-from auth import AuthService, InMemoryUserRepository
+from auth import AuthService
 from cart import CartService
-from catalog import InMemoryCatalog
 from cli import ShopCLI
-from models import PromoCode, User, UserRole
-from notifications import TelegramLogNotifier
-from orders import InMemoryOrderRepository
+from db.database import SessionLocal
+from db.repositories import (
+    SqlAlchemyCatalogRepository,
+    SqlAlchemyNotificationRepository,
+    SqlAlchemyOrderRepository,
+    SqlAlchemyPromoRepository,
+    SqlAlchemyUserRepository,
+)
+from db.seed import seed_initial_data
 from payment import BalancePaymentProcessor
-from promo import InMemoryPromoRepository, PromoService
+from promo import PromoService
 
 
 def main() -> None:
-    """Инициализирует зависимости и запускает CLI магазина."""
-    catalog = InMemoryCatalog()
-    notifier = TelegramLogNotifier()
-    order_repository = InMemoryOrderRepository()
-    promo_repository = InMemoryPromoRepository(
-        initial_promos=[PromoCode(code="DOTA10", discount_percent=10.0)]
-    )
-    user_repository = InMemoryUserRepository(
-        initial_users=[
-            User(
-                username="gamer",
-                password="1234",
-                role=UserRole.BUYER,
-                balance=2000.0,
-            ),
-            User(
-                username="admin",
-                password="admin",
-                role=UserRole.ADMIN,
-                balance=0.0,
-            ),
-        ]
-    )
+    """Наполняет пустую БД, собирает зависимости и запускает CLI магазина."""
+    seed_initial_data(SessionLocal)
+
+    notifier = SqlAlchemyNotificationRepository(SessionLocal)
+    catalog = SqlAlchemyCatalogRepository(SessionLocal)
+    user_repository = SqlAlchemyUserRepository(SessionLocal)
+    promo_repository = SqlAlchemyPromoRepository(SessionLocal)
+    order_repository = SqlAlchemyOrderRepository(SessionLocal)
 
     auth_service = AuthService(user_repository, notifier)
     cart_service = CartService(catalog)
     promo_service = PromoService(promo_repository)
     payment_processor = BalancePaymentProcessor(
         cart_service=cart_service,
-        order_repository=order_repository,
         promo_service=promo_service,
+        order_repository=order_repository,
+        user_repository=user_repository,
         notifier=notifier,
     )
 
     cli = ShopCLI(
         catalog=catalog,
         auth_service=auth_service,
+        user_repository=user_repository,
         cart_service=cart_service,
         payment_processor=payment_processor,
         promo_service=promo_service,

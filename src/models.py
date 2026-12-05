@@ -39,6 +39,7 @@ class PromoCode:
     code: str
     discount_percent: float
     is_active: bool = True
+    id: int | None = None
 
 
 @dataclass
@@ -87,6 +88,7 @@ class PurchaseItem:
     item_name: str
     unit_price: float
     quantity: int
+    item_id: int | None = None
 
     def subtotal(self) -> float:
         """Возвращает стоимость позиции с учётом количества."""
@@ -118,6 +120,8 @@ class User:
     role: UserRole = UserRole.BUYER
     balance: float = 1000.0
     cart: Cart = field(default_factory=Cart)
+    inventory: list[Item] = field(default_factory=list)
+    id: int | None = None
 
     def deposit(self, amount: float) -> bool:
         """Пополняет баланс пользователя на положительную сумму."""

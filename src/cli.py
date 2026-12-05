@@ -1,6 +1,6 @@
 """Консольный интерфейс (CLI) интернет-магазина Dota Shop."""
 
-from auth import AuthService
+from auth import AuthService, UserRepository
 from cart import CartService
 from catalog import (
     CatalogRepository,
@@ -23,15 +23,17 @@ class ShopCLI:
         self,
         catalog: CatalogRepository,
         auth_service: AuthService,
+        user_repository: UserRepository,
         cart_service: CartService,
         payment_processor: PaymentProcessor,
         promo_service: PromoService,
         order_repository: OrderRepository,
         notifier: Notifier,
     ) -> None:
-        """Инициализирует CLI необходимыми сервисами магазина."""
+        """Инициализирует CLI необходимыми сервисами и репозиториями."""
         self._catalog = catalog
         self._auth_service = auth_service
+        self._users = user_repository
         self._cart_service = cart_service
         self._payment_processor = payment_processor
         self._promo_service = promo_service
@@ -152,15 +154,15 @@ class ShopCLI:
         choice = input("\nВыбор: ").strip()
 
         if choice == "1":
-            self._admin_create_promo()
+            self._admin_create_promo(user)
         elif choice == "2":
             self._admin_show_promos()
         elif choice == "3":
-            self._admin_deactivate_promo()
+            self._admin_deactivate_promo(user)
         elif choice == "4":
             self._admin_show_all_orders()
         elif choice == "5":
-            self._admin_change_order_status()
+            self._admin_change_order_status(user)
         elif choice == "6":
             self._admin_show_logs()
         elif choice == "7":
@@ -223,7 +225,7 @@ class ShopCLI:
         self._print_items(self._catalog.filter(item_filter))
 
     def _do_add_to_cart(self, user: User) -> None:
-        """Добавляет выбранный товар в корзину пользователя."""
+        """Добавляет выбранный товар в корзину и сохраняет её в БД."""
         try:
             item_id = int(input("ID товара: ").strip())
         except ValueError:
@@ -231,6 +233,7 @@ class ShopCLI:
             return
 
         if self._cart_service.add_item(user.cart, item_id):
+            self._users.save(user)
             item = self._catalog.find_by_id(item_id)
             if item is not None:
                 print(f"{item.name} добавлен в корзину.")
@@ -261,7 +264,7 @@ class ShopCLI:
         print(f"Итого к оплате: {total}")
 
     def _do_remove_from_cart(self, user: User) -> None:
-        """Удаляет товар из корзины по ID."""
+        """Удаляет товар из корзины по ID и обновляет БД."""
         try:
             item_id = int(input("ID товара: ").strip())
         except ValueError:
@@ -269,12 +272,13 @@ class ShopCLI:
             return
 
         if self._cart_service.remove_item(user.cart, item_id):
+            self._users.save(user)
             print("Товар удалён.")
         else:
             print("Товара нет в корзине.")
 
     def _do_change_quantity(self, user: User) -> None:
-        """Изменяет количество выбранного товара в корзине."""
+        """Изменяет количество выбранного товара в корзине и обновляет БД."""
         try:
             item_id = int(input("ID товара: ").strip())
             quantity = int(input("Новое количество: ").strip())
@@ -283,22 +287,24 @@ class ShopCLI:
             return
 
         if self._cart_service.change_quantity(user.cart, item_id, quantity):
+            self._users.save(user)
             print("Количество обновлено.")
         else:
             print("Товара нет в корзине.")
 
     def _do_apply_promo(self, user: User) -> None:
-        """Проверяет и привязывает активный промокод к корзине."""
+        """Проверяет и привязывает активный промокод к корзине в БД."""
         code = input("Введите промокод: ").strip()
         promo = self._promo_service.get_active_promo(code)
         if promo is None:
             print("Промокод не найден или отключён.")
             return
         user.cart.promo_code = promo.code
+        self._users.save(user)
         print(f"Промокод {promo.code} применён! Скидка: {promo.discount_percent}%.")
 
     def _handle_balance_menu(self, user: User) -> None:
-        """Показывает подменю пополнения и обнуления баланса."""
+        """Показывает подменю пополнения и обнуления баланса с записью в БД."""
         print(f"\nТекущий баланс: {user.balance}")
         print("1. Пополнить баланс")
         print("2. Обнулить баланс")
@@ -311,11 +317,13 @@ class ShopCLI:
                 print("Некорректная сумма.")
                 return
             if user.deposit(amount):
+                self._users.save(user)
                 print(f"Баланс пополнен. Текущий баланс: {user.balance}")
             else:
                 print("Сумма должна быть положительной.")
         elif choice == "2":
             user.reset_balance()
+            self._users.save(user)
             print("Баланс обнулён. Текущий баланс: 0.0")
         else:
             print("Неверный выбор.")
@@ -331,12 +339,19 @@ class ShopCLI:
             print(f"Остаток: {result.remaining_balance}")
 
     def _show_user_orders(self, user: User) -> None:
-        """Выводит список заказов и купленных предметов пользователя."""
+        """Выводит инвентарь купленных предметов и историю заказов."""
+        print("\nВаш инвентарь:")
+        if not user.inventory:
+            print("Инвентарь пока пуст.")
+        else:
+            for item in user.inventory:
+                print(f"- {item.name} ({item.hero}, {item.rarity})")
+
         orders = self._orders.get_by_username(user.username)
         if not orders:
             print("\nВы ещё не совершали покупок.")
             return
-        print("\nВаши заказы и инвентарь:")
+        print("\nВаши заказы:")
         for order in orders:
             self._print_order(order)
 
@@ -351,7 +366,7 @@ class ShopCLI:
             print(f"  Промокод: {order.promo_code} (-{order.discount_percent}%)")
         print(f"  Итого: {order.total}")
 
-    def _admin_create_promo(self) -> None:
+    def _admin_create_promo(self, admin: User) -> None:
         """Создаёт новый промокод по вводу администратора."""
         code = input("Текст промокода: ").strip()
         try:
@@ -363,7 +378,9 @@ class ShopCLI:
         print(message)
         if success:
             self._notifier.notify(
-                f"Администратор создал промокод {code.upper()} (-{discount}%)."
+                f"Администратор создал промокод {code.upper()} (-{discount}%).",
+                event_type="promo_created",
+                user_id=admin.id,
             )
 
     def _admin_show_promos(self) -> None:
@@ -377,12 +394,16 @@ class ShopCLI:
             status = "активен" if promo.is_active else "отключён"
             print(f"- {promo.code} | -{promo.discount_percent}% | {status}")
 
-    def _admin_deactivate_promo(self) -> None:
+    def _admin_deactivate_promo(self, admin: User) -> None:
         """Отключает выбранный промокод."""
         code = input("Код промокода для отключения: ").strip()
         if self._promo_service.deactivate_promo(code):
             print(f"Промокод {code.upper()} отключён.")
-            self._notifier.notify(f"Администратор отключил промокод {code.upper()}.")
+            self._notifier.notify(
+                f"Администратор отключил промокод {code.upper()}.",
+                event_type="promo_deactivated",
+                user_id=admin.id,
+            )
         else:
             print("Активный промокод с таким кодом не найден.")
 
@@ -396,8 +417,8 @@ class ShopCLI:
         for order in orders:
             self._print_order(order)
 
-    def _admin_change_order_status(self) -> None:
-        """Обновляет статус выбранного заказа и отправляет уведомление."""
+    def _admin_change_order_status(self, admin: User) -> None:
+        """Обновляет статус выбранного заказа и сохраняет уведомление."""
         try:
             order_id = int(input("ID заказа: ").strip())
         except ValueError:
@@ -427,11 +448,14 @@ class ShopCLI:
         print(f"Статус заказа #{updated.id} изменён на «{updated.status.value}».")
         self._notifier.notify(
             f"Заказ #{updated.id} ({updated.track_number}) получил статус "
-            f"«{updated.status.value}». Уведомление отправлено {updated.username}."
+            f"«{updated.status.value}». "
+            f"Уведомление отправлено {updated.username}.",
+            event_type="order_status_changed",
+            user_id=admin.id,
         )
 
     def _admin_show_logs(self) -> None:
-        """Выводит ленту имитированных Telegram-уведомлений."""
+        """Выводит ленту уведомлений из PostgreSQL."""
         logs = self._notifier.get_logs()
         if not logs:
             print("\nЖурнал уведомлений пуст.")

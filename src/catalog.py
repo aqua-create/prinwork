@@ -46,7 +46,7 @@ class RarityFilter(ItemFilter):
         self._rarity = rarity.strip().lower()
 
     def matches(self, item: Item) -> bool:
-        """Возвращает True, если редкость товара совпадает с заданной."""
+        """Возвращает True, если редкость товара совпадает с заданным."""
         return item.rarity.lower() == self._rarity
 
 
@@ -92,34 +92,3 @@ class CatalogRepository(ABC):
     @abstractmethod
     def sort_by_price(self, descending: bool = False) -> list[Item]:
         """Возвращает список товаров, отсортированных по цене."""
-
-
-class InMemoryCatalog(CatalogRepository):
-    """Реализация каталога товаров с хранением в оперативной памяти."""
-
-    def __init__(self, items: list[Item] | None = None) -> None:
-        """Инициализирует каталог переданным или стандартным списком товаров."""
-        self._items: list[Item] = list(DEFAULT_ITEMS if items is None else items)
-
-    def get_all(self) -> list[Item]:
-        """Возвращает копию полного списка товаров."""
-        return list(self._items)
-
-    def find_by_id(self, item_id: int) -> Item | None:
-        """Ищет товар по идентификатору."""
-        for item in self._items:
-            if item.id == item_id:
-                return item
-        return None
-
-    def filter(self, item_filter: ItemFilter) -> list[Item]:
-        """Отбирает товары с помощью переданного объекта фильтра."""
-        return [item for item in self._items if item_filter.matches(item)]
-
-    def sort_by_price(self, descending: bool = False) -> list[Item]:
-        """Сортирует товары по возрастанию или убыванию цены."""
-        return sorted(
-            self._items,
-            key=lambda item: item.price,
-            reverse=descending,
-        )
