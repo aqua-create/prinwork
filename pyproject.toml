@@ -1,0 +1,20 @@
+[project]
+name = "dota-shop"
+version = "0.1.0"
+description = "Консольный интернет-магазин Dota Shop"
+readme = "README.md"
+authors = [
+    { name = "Denis2007PIVO", email = "denis.vlg.2007@gmail.com" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "alembic>=1.20.1",
+    "fastapi>=0.165.1",
+    "pydantic>=2.14.4",
+    "sqlalchemy>=2.1.10",
+]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.17.6",
+]
