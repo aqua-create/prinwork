@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Вход и регистрация — Dota Shop{% endblock %}
+
+{% block content %}
+<div class="two-col">
+    <div class="card">
+        <h2>Вход в аккаунт</h2>
+        <form method="post" action="/auth/login" style="display:grid; gap:12px;">
+            <input type="text" name="username" placeholder="Логин" required>
+            <input type="password" name="password" placeholder="Пароль" required>
+            <button type="submit">Войти</button>
+        </form>
+        <p class="muted" style="margin-top:14px;">
+            Тестовые аккаунты:<br>
+            Покупатель: <strong>gamer</strong> / <strong>1234</strong><br>
+            Администратор: <strong>admin</strong> / <strong>admin</strong>
+        </p>
+    </div>
+
+    <div class="card">
+        <h2>Регистрация покупателя</h2>
+        <form method="post" action="/auth/register" style="display:grid; gap:12px;">
+            <input type="text" name="username" placeholder="Придумайте логин" required>
+            <input type="password" name="password" placeholder="Придумайте пароль" required>
+            <button type="submit" class="btn-success">Зарегистрироваться</button>
+        </form>
+        <p class="muted" style="margin-top:14px;">
+            Новым игрокам автоматически начисляется стартовый баланс 1000.00 ₽.
+        </p>
+    </div>
+</div>
+{% endblock %}

@@ -1,4 +1,4 @@
-"""Каталог товаров, фильтры и сортировка Dota Shop."""
+"""Каталог товаров, стратегии фильтрации и фабрика фильтров Dota Shop."""
 
 from abc import ABC, abstractmethod
 
@@ -19,7 +19,7 @@ DEFAULT_ITEMS: list[Item] = [
 
 
 class ItemFilter(ABC):
-    """Абстрактный базовый фильтр для отбора товаров в каталоге."""
+    """Абстрактная стратегия фильтрации товаров в каталоге."""
 
     @abstractmethod
     def matches(self, item: Item) -> bool:
@@ -34,8 +34,8 @@ class HeroFilter(ItemFilter):
         self._hero = hero.strip().lower()
 
     def matches(self, item: Item) -> bool:
-        """Возвращает True, если герой товара совпадает с заданным."""
-        return item.hero.lower() == self._hero
+        """Возвращает True, если имя героя содержит искомую подстроку."""
+        return self._hero in item.hero.lower()
 
 
 class RarityFilter(ItemFilter):
@@ -46,7 +46,7 @@ class RarityFilter(ItemFilter):
         self._rarity = rarity.strip().lower()
 
     def matches(self, item: Item) -> bool:
-        """Возвращает True, если редкость товара совпадает с заданным."""
+        """Возвращает True, если редкость товара совпадает с заданной."""
         return item.rarity.lower() == self._rarity
 
 
@@ -72,6 +72,56 @@ class MinPriceFilter(ItemFilter):
     def matches(self, item: Item) -> bool:
         """Возвращает True, если цена товара не ниже минимума."""
         return item.price >= self._min_price
+
+
+class NameSearchFilter(ItemFilter):
+    """Фильтр поиска товаров по подстроке в названии."""
+
+    def __init__(self, query: str) -> None:
+        """Инициализирует фильтр строкой поиска."""
+        self._query = query.strip().lower()
+
+    def matches(self, item: Item) -> bool:
+        """Возвращает True, если название предмета содержит запрос."""
+        return self._query in item.name.lower()
+
+
+class CompositeFilter(ItemFilter):
+    """Составной фильтр, объединяющий несколько стратегий через И."""
+
+    def __init__(self, filters: list[ItemFilter]) -> None:
+        """Инициализирует составной фильтр списком дочерних фильтров."""
+        self._filters = filters
+
+    def matches(self, item: Item) -> bool:
+        """Возвращает True, если товар проходит все активные фильтры."""
+        return all(item_filter.matches(item) for item_filter in self._filters)
+
+
+class FilterFactory:
+    """Фабрика создания фильтров каталога по параметрам запроса."""
+
+    @staticmethod
+    def create(
+        hero: str | None = None,
+        rarity: str | None = None,
+        min_price: float | None = None,
+        max_price: float | None = None,
+        query: str | None = None,
+    ) -> ItemFilter:
+        """Собирает единый объект ItemFilter из переданных критериев."""
+        active_filters: list[ItemFilter] = []
+        if hero and hero.strip():
+            active_filters.append(HeroFilter(hero))
+        if rarity and rarity.strip():
+            active_filters.append(RarityFilter(rarity))
+        if min_price is not None:
+            active_filters.append(MinPriceFilter(min_price))
+        if max_price is not None:
+            active_filters.append(MaxPriceFilter(max_price))
+        if query and query.strip():
+            active_filters.append(NameSearchFilter(query))
+        return CompositeFilter(active_filters)
 
 
 class CatalogRepository(ABC):

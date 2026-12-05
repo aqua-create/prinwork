@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}Админ-панель — Dota Shop{% endblock %}
+
+{% block content %}
+<h1>Панель администратора</h1>
+
+<div class="two-col">
+    <div class="card">
+        <h2>Создать промокод</h2>
+        <form method="post" action="/admin/promos/create" style="display:grid; gap:10px;">
+            <input type="text" name="code" placeholder="Код (например, TI2026)" required>
+            <input type="number" step="0.01" min="1" max="90" name="discount_percent" placeholder="Скидка % (1–90)" required>
+            <button type="submit" class="btn-success">Создать промокод</button>
+        </form>
+    </div>
+
+    <div class="card">
+        <h2>Все промокоды</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>Код</th>
+                    <th>Скидка</th>
+                    <th>Статус</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for promo in promos %}
+                    <tr>
+                        <td><strong>{{ promo.code }}</strong></td>
+                        <td>-{{ promo.discount_percent }}%</td>
+                        <td>
+                            {% if promo.is_active %}
+                                <span class="badge badge-active">Активен</span>
+                            {% else %}
+                                <span class="badge badge-off">Отключён</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if promo.is_active %}
+                                <form method="post" action="/admin/promos/deactivate">
+                                    <input type="hidden" name="code" value="{{ promo.code }}">
+                                    <button type="submit" class="btn-secondary">Отключить</button>
+                                </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="card">
+    <h2>Все заказы покупателей</h2>
+    {% if orders %}
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Покупатель</th>
+                    <th>Трек-номер</th>
+                    <th>Сумма</th>
+                    <th>Статус</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for order in orders %}
+                    <tr>
+                        <td>#{{ order.id }}</td>
+                        <td>{{ order.username }}</td>
+                        <td><code>{{ order.track_number }}</code></td>
+                        <td><strong>{{ "%.2f"|format(order.total) }} ₽</strong></td>
+                        <td>
+                            <form method="post" action="/admin/orders/{{ order.id }}/status" class="inline-form">
+                                <select name="new_status">
+                                    {% for st in statuses %}
+                                        <option value="{{ st.value }}" {% if st == order.status %}selected{% endif %}>
+                                            {{ st.value }}
+                                        </option>
+                                    {% endfor %}
+                                </select>
+                                <button type="submit">Сохранить</button>
+                            </form>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p class="muted">Заказов пока нет.</p>
+    {% endif %}
+</div>
+
+<div class="card">
+    <h2>Журнал уведомлений (Observer / Telegram-лог)</h2>
+    <div class="log-box">
+        {% if logs %}
+            {% for entry in logs %}
+                <div>{{ entry }}</div>
+            {% endfor %}
+        {% else %}
+            <div class="muted">Событий пока нет.</div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

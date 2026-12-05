@@ -1,53 +1,53 @@
-"""Точка входа в консольное приложение Dota Shop с PostgreSQL."""
+"""Единая точка входа веб-приложения Dota Shop на базе FastAPI."""
 
-from auth import AuthService
-from cart import CartService
-from cli import ShopCLI
+import sys
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+import uvicorn
+from fastapi import FastAPI
+
+SRC_DIR = Path(__file__).resolve().parent
+if str(SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(SRC_DIR))
+
+from api import api_router
 from db.database import SessionLocal
-from db.repositories import (
-    SqlAlchemyCatalogRepository,
-    SqlAlchemyNotificationRepository,
-    SqlAlchemyOrderRepository,
-    SqlAlchemyPromoRepository,
-    SqlAlchemyUserRepository,
-)
 from db.seed import seed_initial_data
-from payment import BalancePaymentProcessor
-from promo import PromoService
+from web.router import web_router
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    """Инициализирует стартовые данные в PostgreSQL при старте сервера."""
+    seed_initial_data(SessionLocal)
+    yield
+
+
+def create_app() -> FastAPI:
+    """Создаёт и настраивает экземпляр FastAPI-приложения Dota Shop."""
+    application = FastAPI(
+        title="Dota Shop API",
+        description=(
+            "Веб-приложение интернет-магазина внутриигровых предметов Dota 2 "
+            "с архитектурой Repository, Service Layer, Unit of Work и "
+            "паттернами GoF (Strategy, Factory, Observer, Facade)."
+        ),
+        version="1.0.0",
+        lifespan=lifespan,
+    )
+    application.include_router(api_router)
+    application.include_router(web_router)
+    return application
+
+
+app = create_app()
 
 
 def main() -> None:
-    """Наполняет пустую БД, собирает зависимости и запускает CLI магазина."""
-    seed_initial_data(SessionLocal)
-
-    notifier = SqlAlchemyNotificationRepository(SessionLocal)
-    catalog = SqlAlchemyCatalogRepository(SessionLocal)
-    user_repository = SqlAlchemyUserRepository(SessionLocal)
-    promo_repository = SqlAlchemyPromoRepository(SessionLocal)
-    order_repository = SqlAlchemyOrderRepository(SessionLocal)
-
-    auth_service = AuthService(user_repository, notifier)
-    cart_service = CartService(catalog)
-    promo_service = PromoService(promo_repository)
-    payment_processor = BalancePaymentProcessor(
-        cart_service=cart_service,
-        promo_service=promo_service,
-        order_repository=order_repository,
-        user_repository=user_repository,
-        notifier=notifier,
-    )
-
-    cli = ShopCLI(
-        catalog=catalog,
-        auth_service=auth_service,
-        user_repository=user_repository,
-        cart_service=cart_service,
-        payment_processor=payment_processor,
-        promo_service=promo_service,
-        order_repository=order_repository,
-        notifier=notifier,
-    )
-    cli.run()
+    """Запускает встроенный ASGI-сервер Uvicorn."""
+    uvicorn.run(app, host="127.0.0.1", port=8000)
 
 
 if __name__ == "__main__":

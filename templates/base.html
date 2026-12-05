@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Dota Shop{% endblock %}</title>
+    <style>
+        :root {
+            --bg: #0e1116;
+            --surface: #171c24;
+            --surface-alt: #1f2631;
+            --border: #2c3545;
+            --text: #e6edf3;
+            --muted: #9aa7b8;
+            --accent: #c23c2a;
+            --accent-hover: #dc4b38;
+            --gold: #e0a82e;
+            --arcana: #9b6dff;
+            --success: #2ea043;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.5;
+        }
+        a { color: #f0b44c; text-decoration: none; }
+        a:hover { text-decoration: underline; }
+        header {
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            padding: 14px 24px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .brand {
+            font-size: 1.25rem;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            color: var(--text);
+        }
+        .brand span { color: var(--accent); }
+        nav { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+        nav a { color: var(--text); font-weight: 500; }
+        nav a:hover { color: var(--gold); text-decoration: none; }
+        .pill {
+            background: var(--surface-alt);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 4px 10px;
+            font-size: 0.9rem;
+            color: var(--gold);
+        }
+        main { max-width: 1120px; margin: 24px auto; padding: 0 20px 48px; }
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 18px;
+            margin-bottom: 18px;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+            gap: 16px;
+        }
+        .two-col {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 18px;
+        }
+        .badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+        .badge-arcana { background: rgba(155, 109, 255, 0.2); color: var(--arcana); }
+        .badge-immortal { background: rgba(224, 168, 46, 0.2); color: var(--gold); }
+        .badge-active { background: rgba(46, 160, 67, 0.2); color: #56d364; }
+        .badge-off { background: rgba(194, 60, 42, 0.2); color: #ff7b72; }
+        .price { font-size: 1.2rem; font-weight: 700; color: var(--gold); }
+        .muted { color: var(--muted); font-size: 0.92rem; }
+        input, select {
+            background: var(--bg);
+            color: var(--text);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 8px 10px;
+            font-size: 0.95rem;
+        }
+        button, .btn {
+            background: var(--accent);
+            color: #fff;
+            border: none;
+            border-radius: 6px;
+            padding: 8px 14px;
+            font-size: 0.92rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-block;
+        }
+        button:hover, .btn:hover { background: var(--accent-hover); text-decoration: none; }
+        .btn-secondary {
+            background: var(--surface-alt);
+            border: 1px solid var(--border);
+            color: var(--text);
+        }
+        .btn-secondary:hover { background: #2a3342; }
+        .btn-success { background: var(--success); }
+        .btn-success:hover { background: #3fb950; }
+        .alert {
+            padding: 12px 16px;
+            border-radius: 8px;
+            margin-bottom: 18px;
+            font-weight: 500;
+        }
+        .alert-ok { background: rgba(46, 160, 67, 0.16); border: 1px solid var(--success); }
+        .alert-err { background: rgba(194, 60, 42, 0.18); border: 1px solid var(--accent); }
+        table { width: 100%; border-collapse: collapse; }
+        th, td {
+            text-align: left;
+            padding: 10px 8px;
+            border-bottom: 1px solid var(--border);
+        }
+        th { color: var(--muted); font-size: 0.85rem; text-transform: uppercase; }
+        .inline-form { display: inline-flex; gap: 6px; align-items: center; }
+        .filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+        .log-box {
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 12px;
+            font-family: Consolas, monospace;
+            font-size: 0.88rem;
+            max-height: 280px;
+            overflow-y: auto;
+        }
+    </style>
+</head>
+<body>
+<header>
+    <a class="brand" href="/">DOTA <span>SHOP</span></a>
+    <nav>
+        <a href="/">Витрина</a>
+        {% if user %}
+            <a href="/cart">Корзина ({{ user.cart.total_count() }})</a>
+            <a href="/profile">Профиль</a>
+            {% if user.role.value == "admin" %}
+                <a href="/admin">Админка</a>
+            {% endif %}
+            <span class="pill">{{ user.username }} · {{ "%.2f"|format(user.balance) }} ₽</span>
+            <form method="post" action="/auth/logout" class="inline-form">
+                <button type="submit" class="btn-secondary">Выйти</button>
+            </form>
+        {% else %}
+            <a href="/auth">Войти / Регистрация</a>
+        {% endif %}
+        <a href="/docs" target="_blank" class="btn btn-secondary">Swagger API</a>
+    </nav>
+</header>
+
+<main>
+    {% if msg %}
+        <div class="alert alert-ok">{{ msg }}</div>
+    {% endif %}
+    {% if err %}
+        <div class="alert alert-err">{{ err }}</div>
+    {% endif %}
+    {% block content %}{% endblock %}
+</main>
+</body>
+</html>

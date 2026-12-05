@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Профиль — Dota Shop{% endblock %}
+
+{% block content %}
+<div class="two-col">
+    <div class="card">
+        <h2>Профиль: {{ user.username }}</h2>
+        <p class="muted">Роль: {{ user.role.value }}</p>
+        <p class="price">Баланс: {{ "%.2f"|format(user.balance) }} ₽</p>
+        <div style="display:flex; flex-wrap:wrap; gap:10px; margin-top:12px;">
+            <form method="post" action="/profile/deposit" class="inline-form">
+                <input type="number" step="0.01" min="1" name="amount" placeholder="Сумма пополнения" required style="width:170px;">
+                <button type="submit" class="btn-success">Пополнить</button>
+            </form>
+            <form method="post" action="/profile/reset">
+                <button type="submit" class="btn-secondary">Обнулить баланс</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>Инвентарь ({{ user.inventory|length }})</h2>
+        {% if user.inventory %}
+            <ul>
+                {% for item in user.inventory %}
+                    <li><strong>{{ item.name }}</strong> <span class="muted">({{ item.hero }}, {{ item.rarity }})</span></li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p class="muted">Купленных предметов пока нет.</p>
+        {% endif %}
+    </div>
+</div>
+
+<div class="card">
+    <h2>История заказов</h2>
+    {% if orders %}
+        <table>
+            <thead>
+                <tr>
+                    <th>Заказ</th>
+                    <th>Трек-номер</th>
+                    <th>Статус</th>
+                    <th>Позиции</th>
+                    <th>Промокод</th>
+                    <th>Итого</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for order in orders %}
+                    <tr>
+                        <td>#{{ order.id }}</td>
+                        <td><code>{{ order.track_number }}</code></td>
+                        <td><span class="badge badge-active">{{ order.status.value }}</span></td>
+                        <td>
+                            {% for item in order.items %}
+                                <div>{{ item.item_name }} × {{ item.quantity }}</div>
+                            {% endfor %}
+                        </td>
+                        <td>{{ order.promo_code or "—" }}</td>
+                        <td><strong>{{ "%.2f"|format(order.total) }} ₽</strong></td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p class="muted">Вы ещё не оформляли заказы.</p>
+    {% endif %}
+</div>
+{% endblock %}

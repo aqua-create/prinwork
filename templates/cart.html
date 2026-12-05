@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}Корзина — Dota Shop{% endblock %}
+
+{% block content %}
+<h1>Корзина</h1>
+
+{% if summary and summary.lines %}
+    <div class="card">
+        <table>
+            <thead>
+                <tr>
+                    <th>Предмет</th>
+                    <th>Цена</th>
+                    <th>Количество</th>
+                    <th>Сумма</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for line in summary.lines %}
+                    <tr>
+                        <td>
+                            <strong>{{ line.item.name }}</strong><br>
+                            <span class="muted">{{ line.item.hero }} · {{ line.item.rarity }}</span>
+                        </td>
+                        <td>{{ "%.2f"|format(line.item.price) }} ₽</td>
+                        <td>
+                            <form method="post" action="/cart/update" class="inline-form">
+                                <input type="hidden" name="item_id" value="{{ line.item.id }}">
+                                <input type="number" name="quantity" min="0" value="{{ line.quantity }}" style="width:72px;">
+                                <button type="submit" class="btn-secondary">Обновить</button>
+                            </form>
+                        </td>
+                        <td><strong>{{ "%.2f"|format(line.line_total) }} ₽</strong></td>
+                        <td>
+                            <form method="post" action="/cart/remove">
+                                <input type="hidden" name="item_id" value="{{ line.item.id }}">
+                                <button type="submit" class="btn-secondary">Удалить</button>
+                            </form>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div class="two-col">
+        <div class="card">
+            <h3>Промокод</h3>
+            <form method="post" action="/cart/promo" class="inline-form">
+                <input type="text" name="code" placeholder="Например, DOTA10" value="{{ summary.promo_code or '' }}" required>
+                <button type="submit">Применить</button>
+            </form>
+            {% if summary.promo_code %}
+                <form method="post" action="/cart/promo/clear" style="margin-top:10px;">
+                    <span class="badge badge-active">{{ summary.promo_code }} (-{{ summary.discount_percent }}%)</span>
+                    <button type="submit" class="btn-secondary" style="margin-left:8px;">Сбросить</button>
+                </form>
+            {% endif %}
+        </div>
+
+        <div class="card">
+            <h3>Итог к оплате</h3>
+            <p class="muted">Сумма без скидки: {{ "%.2f"|format(summary.subtotal) }} ₽</p>
+            {% if summary.discount_percent > 0 %}
+                <p class="muted">Скидка: {{ summary.discount_percent }}%</p>
+            {% endif %}
+            <p class="price">К оплате: {{ "%.2f"|format(summary.total) }} ₽</p>
+            <p class="muted">Ваш баланс: {{ "%.2f"|format(user.balance) }} ₽</p>
+            <form method="post" action="/cart/checkout">
+                <button type="submit" class="btn-success">Оплатить с баланса</button>
+            </form>
+        </div>
+    </div>
+{% else %}
+    <div class="card">
+        <p>Ваша корзина пока пуста.</p>
+        <a href="/" class="btn">Перейти в каталог</a>
+    </div>
+{% endif %}
+{% endblock %}

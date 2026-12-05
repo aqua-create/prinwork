@@ -4,14 +4,14 @@ from abc import ABC, abstractmethod
 
 from auth import UserRepository
 from cart import CartService
+from events import EventPublisher, ShopEvent
 from models import PaymentResult, PurchaseItem, User
-from notifications import Notifier
 from orders import OrderRepository
 from promo import PromoService
 
 
 class PaymentProcessor(ABC):
-    """Абстрактный интерфейс обработчика платежей."""
+    """Абстрактный интерфейс стратегии обработки платежей."""
 
     @abstractmethod
     def process_payment(self, user: User) -> PaymentResult:
@@ -19,7 +19,7 @@ class PaymentProcessor(ABC):
 
 
 class BalancePaymentProcessor(PaymentProcessor):
-    """Обработчик оплаты с внутреннего баланса с сохранением в PostgreSQL."""
+    """Стратегия оплаты с баланса пользователя с публикацией событий."""
 
     def __init__(
         self,
@@ -27,17 +27,17 @@ class BalancePaymentProcessor(PaymentProcessor):
         promo_service: PromoService,
         order_repository: OrderRepository,
         user_repository: UserRepository,
-        notifier: Notifier,
+        event_publisher: EventPublisher,
     ) -> None:
-        """Инициализирует обработчик необходимыми сервисами и репозиториями."""
+        """Инициализирует обработчик сервисами, репозиториями и шиной событий."""
         self._cart_service = cart_service
         self._promo_service = promo_service
         self._orders = order_repository
         self._users = user_repository
-        self._notifier = notifier
+        self._events = event_publisher
 
     def process_payment(self, user: User) -> PaymentResult:
-        """Списывает баланс, создаёт заказ, пополняет инвентарь и чистит корзину."""
+        """Списывает баланс, создаёт заказ, пополняет инвентарь и шлёт событие."""
         if user.cart.is_empty():
             return PaymentResult(
                 success=False,
@@ -58,11 +58,15 @@ class BalancePaymentProcessor(PaymentProcessor):
         total = self._cart_service.calculate_total(user.cart, discount_percent)
 
         if not user.withdraw(total):
-            self._notifier.notify(
-                f"Ошибка оплаты у {user.username}: недостаточно средств "
-                f"(нужно {total}, баланс {user.balance}).",
-                event_type="payment_failed",
-                user_id=user.id,
+            self._events.publish(
+                ShopEvent(
+                    event_type="payment_failed",
+                    message=(
+                        f"Ошибка оплаты у {user.username}: недостаточно "
+                        f"средств (нужно {total}, баланс {user.balance})."
+                    ),
+                    user_id=user.id,
+                )
             )
             return PaymentResult(
                 success=False,
@@ -101,11 +105,16 @@ class BalancePaymentProcessor(PaymentProcessor):
         user.cart.clear()
         self._users.save(user)
 
-        self._notifier.notify(
-            f"Новый оплаченный заказ #{order.id} ({order.track_number}) "
-            f"от {user.username} на сумму {total}.",
-            event_type="order_paid",
-            user_id=user.id,
+        self._events.publish(
+            ShopEvent(
+                event_type="order_paid",
+                message=(
+                    f"Новый оплаченный заказ #{order.id} "
+                    f"({order.track_number}) от {user.username} "
+                    f"на сумму {total}."
+                ),
+                user_id=user.id,
+            )
         )
         return PaymentResult(
             success=True,
