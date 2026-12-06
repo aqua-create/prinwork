@@ -32,12 +32,20 @@ def get_current_user(
         Header(
             alias="X-Username",
             description="Логин пользователя (например, gamer или admin)",
+            examples=["gamer"],
         ),
     ] = None,
-    dota_user: Annotated[str | None, Cookie()] = None,
+    dota_user: Annotated[
+        str | None,
+        Cookie(
+            description="Cookie-сессия авторизованного пользователя",
+            examples=["gamer"],
+        ),
+    ] = None,
 ) -> User:
     """Возвращает текущего пользователя по заголовку X-Username или cookie."""
-    username = x_username or dota_user
+    raw_username = x_username if x_username is not None else dota_user
+    username = raw_username.strip() if raw_username else ""
     if not username:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

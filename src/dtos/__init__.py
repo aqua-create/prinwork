@@ -1,1 +1,53 @@
 """Пакет Pydantic DTO-схем для запросов и ответов REST API Dota Shop."""
+
+from dtos.requests import (
+    ApplyPromoRequest,
+    BalanceDepositRequest,
+    CartItemAddRequest,
+    CartItemUpdateRequest,
+    CatalogFilterParams,
+    LoginRequest,
+    OrderStatusUpdateRequest,
+    PromoCreateRequest,
+    RegisterRequest,
+)
+from dtos.responses import (
+    AuthResponse,
+    BalanceResponse,
+    CartLineResponse,
+    CartResponse,
+    ErrorResponse,
+    ItemResponse,
+    MessageResponse,
+    NotificationLogsResponse,
+    OrderItemResponse,
+    OrderResponse,
+    PaymentResponse,
+    PromoCodeResponse,
+    UserProfileResponse,
+)
+
+__all__ = [
+    "ApplyPromoRequest",
+    "AuthResponse",
+    "BalanceDepositRequest",
+    "BalanceResponse",
+    "CartItemAddRequest",
+    "CartItemUpdateRequest",
+    "CartLineResponse",
+    "CartResponse",
+    "CatalogFilterParams",
+    "ErrorResponse",
+    "ItemResponse",
+    "LoginRequest",
+    "MessageResponse",
+    "NotificationLogsResponse",
+    "OrderItemResponse",
+    "OrderResponse",
+    "OrderStatusUpdateRequest",
+    "PaymentResponse",
+    "PromoCodeResponse",
+    "PromoCreateRequest",
+    "RegisterRequest",
+    "UserProfileResponse",
+]

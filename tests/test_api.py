@@ -333,3 +333,30 @@ def test_api_checkout_empty_cart_and_full_purchase_flow(
     orders = api_client.get("/api/orders/my", headers=headers)
     assert orders.status_code == 200
     assert len(orders.json()) == 1
+
+
+def test_api_admin_forbidden_and_conflict_codes(
+    api_client: TestClient,
+) -> None:
+    """Покупатель получает 403 в админке, а дубликаты возвращают 409."""
+    buyer_headers = {"X-Username": "gamer"}
+    admin_headers = {"X-Username": "admin"}
+
+    forbidden = api_client.get("/api/admin/promos", headers=buyer_headers)
+    assert forbidden.status_code == 403
+    assert isinstance(forbidden.json().get("detail"), str)
+
+    dup_user = api_client.post(
+        "/api/auth/register",
+        json={"username": "gamer", "password": "secret"},
+    )
+    assert dup_user.status_code == 409
+    assert isinstance(dup_user.json().get("detail"), str)
+
+    dup_promo = api_client.post(
+        "/api/admin/promos",
+        json={"code": "DOTA10", "discount_percent": 15.0},
+        headers=admin_headers,
+    )
+    assert dup_promo.status_code == 409
+    assert isinstance(dup_promo.json().get("detail"), str)
